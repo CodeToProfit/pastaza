@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Paste Aza</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: Arial, sans-serif; }
+        body { 
+            background: #f5f5f5; 
+            padding: 20px; 
+            max-width: 600px; 
+            margin: 0 auto; 
+            position: relative;
+        }
+        .header {
+            text-align: center; 
+            background: #fff; 
+            padding: 20px; 
+            border-radius: 10px; 
+            margin-bottom: 20px; 
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .header h1 { 
+            font-size: 28px; 
+            color: #333; 
+            margin-bottom: 10px; 
+            text-decoration: underline; 
+        }
+        .section-title {
+            font-size: 18px; 
+            font-weight: bold; 
+            margin: 20px 0 10px 0; 
+            color: #333;
+            border-bottom: 2px solid #007bff;
+            padding-bottom: 5px;
+        }
+        .form-group { margin-bottom: 15px; }
+        label { 
+            display: block; 
+            margin-bottom: 5px; 
+            font-weight: bold; 
+            color: #555; 
+        }
+        input, select {
+            width: 100%; 
+            padding: 12px; 
+            border: 2px solid #ddd; 
+            border-radius: 5px; 
+            font-size: 16px; 
+        }
+        input:focus, select:focus { border-color: #007bff; outline: none; }
+        .checkbox-group { 
+            display: flex; 
+            align-items: center; 
+            gap: 10px; 
+            margin: 10px 0; 
+        }
+        .bank-grid {
+            display: grid; 
+            grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); 
+            gap: 10px; 
+            margin: 10px 0; 
+        }
+        .bank-option {
+            border: 3px solid #ddd; 
+            padding: 15px; 
+            text-align: center; 
+            border-radius: 8px; 
+            cursor: pointer; 
+            transition: all 0.3s; 
+            background: white;
+        }
+        .bank-option:hover { border-color: #007bff; }
+        .bank-option.selected { 
+            border-color: #28a745; 
+            background: #d4edda; 
+        }
+        .bank-option img { 
+            width: 50px; 
+            height: 50px; 
+            margin-bottom: 5px; 
+        }
+        .transfer-btn {
+            width: 100%; 
+            padding: 18px; 
+            background: linear-gradient(45deg, #28a745, #20c997); 
+            color: white; 
+            border: none; 
+            border-radius: 8px; 
+            font-size: 20px; 
+            font-weight: bold; 
+            cursor: pointer; 
+            margin-top: 20px;
+        }
+        .transfer-btn:hover { background: linear-gradient(45deg, #218838, #1ea391); }
+        .transfer-btn:active { transform: scale(0.98); }
+
+        /* ALERT OVERLAYS - EXACT SMS/BANK STYLE */
+        .alert-overlay {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: rgba(0,0,0,0.5);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 2000;
+            animation: slideIn 0.3s ease;
+        }
+        @keyframes slideIn { from { transform: translateY(-100%); } to { transform: translateY(0); } }
+        .sms-alert, .bank-alert {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            max-width: 350px;
+            width: 90%;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.3);
+            animation: bounce 0.5s ease;
+            transform-origin: top;
+        }
+        @keyframes bounce {
+            0%, 20%, 50%, 80%, 100% { transform: translateY(0); }
+            40% { transform: translateY(-10px); }
+            60% { transform: translateY(-5px); }
+        }
+        .sms-header {
+            background: linear-gradient(45deg, #007bff, #0056b3);
+            color: white;
+            padding: 15px;
+            border-radius: 10px 10px 0 0;
+            text-align: center;
+            font-weight: bold;
+            font-size: 16px;
+        }
+        .sms-body {
+            padding: 15px;
+            font-size: 14px;
+            line-height: 1.4;
+        }
+        .bank-header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 10px 10px 0 0;
+        }
+        .bank-logo {
+            width: 40px; height: 40px;
+            border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            color: white; font-weight: bold; font-size: 12px;
+        }
+        .bank-alert .alert-body {
+            padding: 20px;
+            font-size: 16px;
+            color: #28a745;
+            font-weight: bold;
+        }
+        .close-alert {
+            position: absolute;
+            top: 10px; right: 15px;
+            background: none;
+            border: none;
+            font-size: 24px;
+            cursor: pointer;
+            color: #999;
+        }
+        .disabled-overlay {
+            position: fixed; 
+            top: 0; left: 0; 
+            width: 100%; height: 100%; 
+            background: rgba(0,0,0,0.8); 
+            display: flex; 
+            align-items: center; 
+            justify-content: center; 
+            z-index: 1000; 
+            flex-direction: column;
+        }
+        .pdf-download {
+            background: #007bff; 
+            color: white; 
+            padding: 15px 30px; 
+            border-radius: 8px; 
+            text-decoration: none; 
+            font-weight: bold; 
+            display: inline-block; 
+            margin-top: 20px;
+        }
+        @media (max-width: 480px) {
+            body { padding: 10px; }
+            .header h1 { font-size: 24px; }
+            .bank-grid { grid-template-columns: repeat(2, 1fr); }
+        }
+    </style>
+</head>
+<body>
+    <!-- DISABLED OVERLAY -->
+    <div class="disabled-overlay" id="disabledOverlay">
+        <div class="disabled-text">
+            <h1 style="font-size: 36px; margin-bottom: 10px;">Paste Aza</h1>
+            <p style="font-size: 20px;">App disabled due to irregular use.</p>
+            <button onclick="toggleDisabled()" style="
+                background: #ffc107; color: #333; border: none; padding: 15px 30px; 
+                border-radius: 8px; font-size: 18px; cursor: pointer; font-weight: bold;
+            ">Enable Demo</button>
+        </div>
+    </div>
+
+    <!-- SMS ALERT -->
+    <div class="alert-overlay" id="smsAlert">
+        <div class="sms-alert">
+            <button class="close-alert" onclick="closeAlert('smsAlert')">×</button>
+            <div class="sms-header">📱 SMS Inbox</div>
+            <div class="sms-body" id="smsContent">
+                Zenith Bank: ₦<span id="smsAmount"></span> credit alert received! TXN: <span id="smsTxn"></span>
+            </div>
+        </div>
+    </div>
+
+    <!-- BANK PUSH ALERT -->
+    <div class="alert-overlay" id="bankAlert">
+        <div class="bank-alert">
+            <button class="close-alert" onclick="closeAlert('bankAlert')">×</button>
+            <div class="bank-header">
+                <div class="bank-logo" id="bankLogo" style="background: linear-gradient(45deg, #0f52ba, #005bbb);">Z</div>
+                <div>
+                    <div style="font-weight: bold;">Zenith Bank</div>
+                    <div style="font-size: 12px; color: #666;">2 mins ago</div>
+                </div>
+            </div>
+            <div class="alert-body" id="bankContent">
+                ✅ ₦<span id="bankAmount"></span> Received<br>
+                TXN ID: <span id="bankTxn"></span><br>
+                Account: ****<span id="bankAccount"></span>
+            </div>
+        </div>
+    </div>
+
+    <div class="header">
+        <h1>Paste Aza</h1>
+        <p>Generate Transfer</p>
+    </div>
+
+    <!-- Sender Details -->
+    <div class="section-title">Sender Details</div>
+    <div class="form-group">
+        <label>Sender Name</label>
+        <input type="text" id="senderName" placeholder="Enter sender name" value="John Doe">
+    </div>
+    <div class="form-group">
+        <label>Sender Account Number</label>
+        <input type="text" id="senderAccount" placeholder="1234567890" value="1234567890">
+    </div>
+    <div class="form-group">
+        <label>Choose Bank Receipt to Generate</label>
+        <div class="bank-grid" id="senderBanks">
+            <div class="bank-option" data-bank="Access Bank" data-color="#ff6b35">
+                <div style="background: linear-gradient(45deg, #ff6b35, #f7931e); width:50px;height:50px;border-radius:50%;margin:0 auto 5px;display:flex;align-items:center;justify-content:center;color:white;font-weight:bold;">A</div>
+                <div>Access Bank</div>
+            </div>
+            <div class="bank-option" data-bank="First Bank" data-color="#003087">
+                <div style="background: linear-gradient(45deg, #003087, #0052cc); width:50px;height:50px;border-radius:50%;margin:0 auto 5px;display:flex;align-items:center;justify-content:center;color:white;font-weight:bold;">F</div>
+                <div>First Bank</div>
+            </div>
+            <div class="bank-option selected" data-bank="Zenith Bank" data-color="#0f52ba">
+                <div style="background: linear-gradient(45deg, #0f52ba, #005bbb); width:50px;height:50px;border-radius:50%;margin:0 auto 5px;display:flex;align-items:center;justify-content:center;color:white;font-weight:bold;">Z</div>
+                <div>Zenith Bank</div>
+            </div>
+            <div class="bank-option" data-bank="Kuda" data-color="#00d4aa">
+                <div style="background: linear-gradient(45deg, #00d4aa, #00b894); width:50px;height:50px;border-radius:50%;margin:0 auto 5px;display:flex;align-items:center;justify-content:center;color:white;font-weight:bold;">K</div>
+                <div>Kuda Bank</div>
+            </div>
+            <div class="bank-option" data-bank="UBA" data-color="#e61913">
+                <div style="background: linear-gradient(45deg, #e61913, #d32f2f); width:50px;height:50px;border-radius:50%;margin:0 auto 5px;display:flex;align-items:center;justify-content:center;color:white;font-weight:bold;">U</div>
+                <div>UBA</div>
+            </div>
+            <div class="bank-option" data-bank="Opay" data-color="#ff4444">
+                <div style="background: linear-gradient(45deg, #ff4444, #cc0000); width:50px;height:50px;border-radius:50%;margin:0 auto 5px;display:flex;align-items:center;justify-content:center;color:white;font-weight:bold;">O</div>
+                <div>Opay</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Beneficiary Details -->
+    <div class="section-title">Beneficiary Details</div>
+    <div class="form-group">
+        <label>Beneficiary Name</label>
+        <input type="text" id="benefName" placeholder="Enter beneficiary name" value="Jane Smith">
+    </div>
+    <div class="form-group">
+        <label>Beneficiary Account Number</label>
+        <input type="text" id="benefAccount" placeholder="0987654321" value="0987654321">
+    </div>
+    <div class="form-group">
+        <label>Beneficiary Bank</label>
+        <div class="bank-grid" id="benefBanks">
+            <!-- Same banks as above -->
+            <div class="bank-option" data-bank="Access Bank" data-color="#ff6b35">
+                <div style="background: linear-gradient(45deg, #ff6b35, #f7931e); width:50px;height:50px;border-radius:50%;margin:0 auto 5px;display:flex;align-items:center;justify-content:center;color:white;font-weight:bold;">A</div>
+                <div>Access Bank</div>
+            </div>
+            <div class="bank-option" data-bank="First Bank" data-color="#003087">
+                <div style="background: linear-gradient(45deg, #003087, #0052cc); width:50px;height:50px;border-radius:50%;margin:0 auto 5px;display:flex;align-items:center;justify-content:center;color:white;font-weight:bold;">F</div>
+                <div>First Bank</div>
+            </div>
+            <div class="bank-option selected" data-bank="Zenith Bank" data-color="#0f52ba">
+                <div style="background: linear-gradient(45deg, #0f52ba, #005bbb); width:50px;height:50px;border-radius:50%;margin:0 auto 5px;display:flex;align-items:center;justify-content:center;color:white;font-weight:bold;">Z</div>
+                <div>Zenith Bank</div>
+            </div>
+            <div class="bank-option" data-bank="Kuda" data-color="#00d4aa">
+                <div style="background: linear-gradient(45deg, #00d4aa, #00b894); width:50px;height:50px;border-radius:50%;margin:0 auto 5px;display:flex;align-items:center;justify-content:center;color:white;font-weight:bold;">K</div>
+                <div>Kuda Bank</div>
+            </div>
+            <div class="bank-option" data-bank="UBA" data-color="#e61913">
+                <div style="background: linear-gradient(45deg, #e61913, #d32f2f); width:50px;height:50px;border-radius:50%;margin:0 auto 5px;display:flex;align-items:center;justify-content:center;color:white;font-weight:bold;">U</div>
+                <div>UBA</div>
+            </div>
+            <div class="bank-option" data-bank="Opay" data-color="#ff4444">
+                <div style="background: linear-gradient(45deg, #ff4444, #cc0000); width:50px;height:50px;border-radius:50%;margin:0 auto 5px;display:flex;align-items:center;justify-content:center;color:white;font-weight:bold;">O</div>
+                <div>Opay</div>
+            </div>
+        </div>
+    </div>
+    <div class="checkbox-group">
+        <input type="checkbox" id="sameBank" checked>
+        <label for="sameBank">Same bank as sender?</label>
+    </div>
+
+    <!-- Other Information -->
+    <div class="section-title">Other Information</div>
+    <div class="form-group">
+        <label>Amount</label>
+        <input type="text" id="amount" placeholder="500000" value="500,000">
+    </div>
+    <div class="form-group">
+        <label>Narration</label>
+        <input type="text" id="narration" placeholder="Payment received" value="Salary Payment">
+    </div>
+
+    <button class="transfer-btn" onclick="generateTransfer()">Transfer</button>
+
+    <script>
+        // Bank selection
+        document.querySelectorAll('.bank-option').forEach(option => {
+            option.addEventListener('click', function() {
+                this.parentNode.querySelector('.selected')?.classList.remove('selected');
+                this.classList.add('selected');
+            });
+        });
+
+        document.getElementById('sameBank').addEventListener('change', function() {
+            const senderSelected = document.querySelector('#senderBanks .selected');
+            const benefSelected = document.querySelector('#benefBanks .selected');
+            if (this.checked && senderSelected) {
+                benefSelected?.classList.remove('selected');
+                document.querySelector(`#benefBanks [data-bank="${senderSelected.dataset.bank}"]`)?.classList.add('selected');
+            }
+        });
+
+        function toggleDisabled() {
+            document.getElementById('disabledOverlay').style.display = 'none';
+        }
+
+        function closeAlert(id) {
+            document.getElementById(id).style.display = 'none';
+        }
+
+        function vibrate(pattern = [200, 100, 200]) {
+            if (navigator.vibrate) {
+                navigator.vibrate(pattern);
+            }
+        }
+
+        function playSound() {
+            const audio = new Audio('data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQoGAACBhYqFbF1fdJivrJBhNjVgodDbq2EcBj+a2/LDciUFLIHO8tiJNwgZaLvt559NEAxQp+PwtmMcBjiR1/LMeSwFJHfH8N2QQAo');
+            audio.play().catch(() => {});
+        }
+
+        async function showAlerts(senderBank, amount, txnId, account) {
+            vibrate([200, 100, 200, 100, 200]);
+            playSound();
+
+            // SMS Alert First
+            document.getElementById('smsAmount').textContent = parseInt(amount).toLocaleString();
+            document.getElementById('smsTxn').textContent = txnId;
+            document.getElementById('smsAlert').style.display = 'flex';
+            await new Promise(r => setTimeout(r, 2000));
+
+            // Bank Push Second
+            const bankLogo = document.getElementById('bankLogo');
+            const bankColor = document.querySelector('#senderBanks .selected')?.dataset.color || '#0f52ba';
+            bankLogo.style.background = `linear-gradient(45deg, ${bankColor}, ${bankColor}cc)`;
+            bankLogo.textContent = senderBank[0];
+            
+            document.getElementById('bankAmount').textContent = parseInt(amount).toLocaleString();
+            document.getElementById('bankTxn').textContent = txnId;
+            document.getElementById('bankAccount').textContent = account.slice(-4);
+            document.getElementById('bankAlert').style.display = 'flex';
+        }
+
+        async function generateTransfer() {
+            const senderName = document.getElementById('senderName').value;
+            const senderAccount = document.getElementById('senderAccount').value;
+            const senderBank = document.querySelector('#senderBanks .selected')?.dataset.bank || 'Zenith Bank';
+            const benefName = document.getElementById('benefName').value;
+            const benefAccount = document.getElementById('benefAccount').value;
+            const benefBank = document.querySelector('#benefBanks .selected')?.dataset.bank || 'Zenith Bank';
+            const amount = document.getElementById('amount').value.replace(/,/g, '');
+            const narration = document.getElementById('narration').value;
+
+            const txnId = 'TXN' + Date.now() + Math.floor(Math.random() * 10000);
+
+            // 1. Show SMS + Bank Alerts (REAL TIME)
+            await showAlerts(senderBank, amount, txnId, senderAccount);
+
+            // 2. Generate PDF
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+            doc.setFontSize(20);
+            doc.text(senderBank + ' Transfer Receipt', 105, 30, { align: 'center' });
+            doc.setFontSize(12);
+            doc.text('Date: ' + new Date().toLocaleDateString(), 20, 60);
+            doc.text('Transaction ID: ' + txnId, 20, 70);
+            doc.line(20, 80, 190, 80);
+            doc.text('From: ' + senderName + ' (' + senderAccount + ')', 20, 100);
+            doc.text('Bank: ' + senderBank, 20, 110);
+            doc.text('To: ' + benefName + ' (' + benefAccount + ')', 20, 130);
+            doc.text('Bank: ' + benefBank, 20, 140);
+            doc.text('Amount: ₦' + parseInt(amount).toLocaleString(), 20, 160);
+            doc.text('Narration: ' + narration, 20, 170);
+            doc.line(20, 180, 190, 180);
+            doc.text('Status: SUCCESSFUL', 20, 200);
+            doc.save('Paste_Aza_Transfer_' + txnId + '.pdf');
+
+            alert('🎉 COMPLETE!\n📱 SMS Alert → 🏦 Bank Push → 📄 PDF Downloaded\nTXN: ' + txnId);
+        }
+    </script>
+</body>
+</html>
